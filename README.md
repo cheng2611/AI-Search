@@ -5,11 +5,11 @@
 - 技术栈：Next.js 16 App Router · React 19 · TypeScript 5.9 · Tailwind CSS 4 · Node ≥ 20.9
 - 部署形态：Vercel Serverless（搜索路由 `maxDuration = 60`）或任意 Node 主机
 - 存储：**无数据库 / 无 Redis / 无 KV**，API Key 与引擎配置全部来自环境变量
-- 测试：`npm test`（54 例）
+- 测试：`npm test`（56 例）
 
 ## 特性
 
-- **9 个引擎**：`duckduckgo`、`bing`、`mojeek`、`sogou`、`so360`、`brave`、`wikipedia`、`stackexchange`、`searxng`（上游）。
+- **10 个引擎**：`duckduckgo`、`bing`、`mojeek`、`sogou`、`so360`、`yandex`、`brave`、`wikipedia`、`stackexchange`、`searxng`（上游）。
 - **并行 + 融合**：`Promise.all` 并行抓取，单引擎独立超时（默认 6s）；URL 规范化去重后按 RRF 排序，并做域名多样性限制（同站最多 2 条）与无词面交集结果过滤。
 - **部分失败可用**：每个引擎的 `status`（`ok`/`empty`/`timeout`/`blocked`/`error`）与耗时随响应返回，`meta.degraded` 标记降级，单引擎失败不会 5xx。
 - **结果质量门禁**：同域名最多 2 条；与查询无词面交集的结果丢弃；某引擎整批结果词覆盖率低于 `ENGINE_RELEVANCE_THRESHOLD` 时整批丢弃（拦截 Bing 对数据中心 IP 返回的无关推荐）。
@@ -30,7 +30,7 @@ Next.js 16 App Router（Node runtime，Turbopack 构建）
    ├─ /api/admin/*   ── 会话校验 + 写操作同源校验   ┘        │
    └─ /api/v1/health、/api/openapi.json（公开）              ▼
                         引擎适配器并行（Promise.all，单引擎超时）
-              duckduckgo · bing · mojeek · sogou · so360 · brave · wikipedia · stackexchange · searxng
+              duckduckgo · bing · mojeek · sogou · so360 · yandex · brave · wikipedia · stackexchange · searxng
                                                              │
                                                              ▼
                         URL 规范化去重 → RRF 融合（k=60）
@@ -95,7 +95,7 @@ curl -s "http://localhost:3000/api/v1/search?q=next.js&limit=3" \
 | `ADMIN_PASSWORD` | 备选（仅本地调试） | — | 明文；服务端用 `SHA-256(明文)` 与浏览器摘要比对 |
 | `SESSION_SECRET` | **必填**（登录需要） | — | ≥ 16 字符（建议 32+），AES-256-GCM 会话密钥；别名 `AUTH_SECRET` |
 | `API_KEYS` | **必填**（Agent 接入） | 空 | 逗号/空格/换行分隔，多个 Agent 建议一 Key 一个；修改后需 Redeploy |
-| `SEARCH_ENGINES` | 可选 | `duckduckgo,bing,mojeek,sogou,so360,wikipedia,stackexchange` | 默认启用引擎；修改后需 Redeploy |
+| `SEARCH_ENGINES` | 可选 | `duckduckgo,bing,mojeek,sogou,so360,yandex,wikipedia,stackexchange` | 默认启用引擎；修改后需 Redeploy |
 | `ENGINE_RELEVANCE_THRESHOLD` | 可选 | `0.8` | 引擎整批结果词覆盖率低于该值时整批丢弃，0.5–1.0 |
 | `SEARXNG_ENGINES` | 可选 | 空 | 只请求 SearXNG 实例中的指定引擎，如 `yandex,google,brave` |
 | `DEFAULT_LANGUAGE` | 可选 | `zh-CN` | BCP-47，影响 DDG 区域 / Bing 语言 / Wikipedia 语言站 |
@@ -382,6 +382,7 @@ _共 1 条结果，耗时 6002ms，引擎状态：duckduckgo:error(0), bing:ok(1
 | `mojeek` | Mojeek | `html` | — | ✅ | 独立索引；部分数据中心出口会被 403/风控 |
 | `sogou` | 搜狗 | `html` | — | ✅ | 抓取 `www.sogou.com/web`，国内出口可用，中文内容覆盖较好 |
 | `so360` | 360 搜索 | `html` | — | ✅ | 抓取 `m.so.com/s` 移动版，国内出口可用 |
+| `yandex` | Yandex | `html` | — | ✅ | 抓取 `yandex.com/search`；海外出口可能可用，数据中心 IP 可能触发验证码 |
 | `brave` | Brave Search | `html`→`api` | `BRAVE_API_KEY`（可选） | ❌ | 未配 Key 时抓网页（易被风控），配 Key 后走官方 API；需加入 `SEARCH_ENGINES` |
 | `wikipedia` | Wikipedia | `api` | — | ✅ | MediaWiki 官方 API，按 `lang` 选语言站，最稳定 |
 | `stackexchange` | Stack Overflow | `api` | — | ✅ | Stack Exchange 官方 API 2.3，配额按 IP |
@@ -413,11 +414,11 @@ tests/           register.mjs · ts-loader.mjs · *.test.ts
 | --- | --- |
 | `npm run dev` / `npm run build` / `npm run start` | 开发 / 生产构建 / 运行生产构建 |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | 运行 `tests/*.test.ts`（54 例） |
+| `npm test` | 运行 `tests/*.test.ts`（56 例） |
 | `npm run hash-password -- "密码"` | 生成 `ADMIN_PASSWORD_HASH`（TTY 下可交互隐藏输入） |
 | `npm run generate-secret` | 生成 `SESSION_SECRET` |
 
-测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 9、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 5 共 54 例，不访问网络。
+测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 10、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 5 共 56 例，不访问网络。
 
 构建用 Next 16 默认 Turbopack；`next.config.ts` 配安全响应头与 `poweredByHeader`，`maxDuration = 60` 写在搜索/测试路由。
 

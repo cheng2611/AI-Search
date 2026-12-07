@@ -4,6 +4,7 @@ import { bing } from "./bing";
 import { mojeek } from "./mojeek";
 import { sogou } from "./sogou";
 import { so360 } from "./so360";
+import { yandex } from "./yandex";
 import { brave } from "./brave";
 import { wikipedia } from "./wikipedia";
 import { stackexchange } from "./stackexchange";
@@ -16,6 +17,7 @@ export const ENGINES: Engine[] = [
   mojeek,
   sogou,
   so360,
+  yandex,
   brave,
   wikipedia,
   stackexchange,

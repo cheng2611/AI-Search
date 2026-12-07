@@ -58,3 +58,15 @@ test("缺少查询中的关键技术词时丢弃整批泛化结果", () => {
   assert.ok(assessment.coverage < 0.8);
   assert.deepEqual(assessment.missing, ["asyncio"]);
 });
+
+test("只命中一个词的结果不够相关（React Router vs React Server Components）", () => {
+  const results = [
+    { title: "How to push to History in React Router v4?", url: "https://stackoverflow.com/q/1", snippet: "React Router history" },
+    { title: "React Server Components guide", url: "https://example.com/rsc", snippet: "Server Components and streaming" },
+  ];
+
+  const filtered = filterIrrelevant(results, "React Server Components");
+  assert.equal(filtered.filtered, 1);
+  assert.equal(filtered.results.length, 1);
+  assert.equal(filtered.results[0].title, "React Server Components guide");
+});

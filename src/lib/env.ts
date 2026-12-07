@@ -48,6 +48,7 @@ const DEFAULT_ENGINES = [
   "mojeek",
   "sogou",
   "so360",
+  "yandex",
   "wikipedia",
   "stackexchange",
 ];

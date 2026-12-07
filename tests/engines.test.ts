@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseBingRss } from "../src/lib/engines/bing.ts";
 import { parseSogouHtml } from "../src/lib/engines/sogou.ts";
 import { parse360Html } from "../src/lib/engines/so360.ts";
+import { parseYandexHtml } from "../src/lib/engines/yandex.ts";
 import {
   cleanText,
   decodeEntities,
@@ -134,4 +135,22 @@ test("parse360Html 解析 360 跳转链接", () => {
   assert.equal(results[0].url, "https://example.com/next");
   assert.equal(results[0].snippet, "App Router 使用说明");
   assert.equal(results[1].url, "https://example.com/direct");
+});
+
+test("parseYandexHtml 解析 Yandex 结果", () => {
+  const html = `
+    <li class="serp-item">
+      <a class="OrganicTitle-Link" href="https://example.com/yandex">Yandex result</a>
+      <div class="OrganicTextContentSpan">Yandex snippet</div>
+    </li>
+    <li class="serp-item">
+      <a class="OrganicTitle-Link" href="https://yandex.com/clck/jsredir?foo=bar">Yandex redirect</a>
+      <div class="OrganicTextContentSpan">Should be skipped</div>
+    </li>`;
+
+  const results = parseYandexHtml(html, 10);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].title, "Yandex result");
+  assert.equal(results[0].url, "https://example.com/yandex");
+  assert.equal(results[0].snippet, "Yandex snippet");
 });

@@ -85,9 +85,13 @@ export function filterIrrelevant(
   const tokens = queryTokens(query);
   if (tokens.length === 0) return { results, filtered: 0 };
 
+  // 至少命中一半查询词才算相关，避免“React Router”这种只命中 React
+  // 的结果混入“React Server Components”查询。
+  const requiredMatches = Math.max(1, Math.ceil(tokens.length * 0.5));
   const kept = results.filter((result) => {
     const haystack = haystackOf(result);
-    return tokens.some((token) => haystack.includes(token));
+    const matched = tokens.filter((token) => haystack.includes(token)).length;
+    return matched >= requiredMatches;
   });
 
   return { results: kept, filtered: results.length - kept.length };
