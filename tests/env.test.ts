@@ -42,6 +42,12 @@ test("API_KEYS 支持逗号/空格/换行分隔并去重", () => {
   assert.deepEqual(getEnv().apiKeys, ["sk_a", "sk_b", "sk_c"]);
 });
 
+test("API_KEYS 保留大小写（API Key 区分大小写）", () => {
+  process.env.API_KEYS = "sk_live_MixedCase_ABC, sk_live_second_DEF";
+  resetEnvCache();
+  assert.deepEqual(getEnv().apiKeys, ["sk_live_MixedCase_ABC", "sk_live_second_DEF"]);
+});
+
 test("SEARCH_ENGINES 解析为小写并去重", () => {
   process.env.SEARCH_ENGINES = "Bing, DUCKDUCKGO, bing";
   resetEnvCache();

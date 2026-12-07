@@ -67,6 +67,17 @@ function list(name: string, fallback: string[]): string[] {
   return items.length > 0 ? Array.from(new Set(items)) : fallback;
 }
 
+/** 保留大小写的列表解析：API Key 区分大小写，不能走 list() 的小写归一化 */
+function listExact(name: string, fallback: string[]): string[] {
+  const raw = str(name);
+  if (!raw) return fallback;
+  const items = raw
+    .split(/[,\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return items.length > 0 ? Array.from(new Set(items)) : fallback;
+}
+
 let cached: AppEnv | null = null;
 
 export function getEnv(): AppEnv {
@@ -76,7 +87,7 @@ export function getEnv(): AppEnv {
     adminPasswordHash: str("ADMIN_PASSWORD_HASH"),
     adminPassword: str("ADMIN_PASSWORD"),
     sessionSecret: str("SESSION_SECRET") ?? str("AUTH_SECRET"),
-    apiKeys: list("API_KEYS", []),
+    apiKeys: listExact("API_KEYS", []),
     defaultEngines: list("SEARCH_ENGINES", DEFAULT_ENGINES),
     defaultLanguage: str("DEFAULT_LANGUAGE") ?? "zh-CN",
     engineTimeoutMs: int("ENGINE_TIMEOUT_MS", 6000, 1000, 20000),

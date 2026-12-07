@@ -76,21 +76,26 @@ interface Bucket {
   result: FusedResult;
   engines: Set<string>;
   firstRank: number;
-  titleMatch: number;
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 /**
- * Reciprocal Rank Fusion + URL 去重。
- * score = Σ 1 / (k + rank_i)，再叠加标题词命中率的小幅加权。
+ * Reciprocal Rank Fusion + URL 去重 + 域名多样性。
+ * score = Σ 1 / (k + rank_i)，不再叠加标题命中加权（旧实现的 0.006 会
+ * 让单一来源的精确标题结果压过所有其他引擎，导致 Stack Overflow 霸榜）。
  */
 export function fuseResults(
   groups: { engine: string; results: EngineResult[] }[],
   options: { limit: number; query?: string },
 ): FusedResult[] {
   const buckets = new Map<string, Bucket>();
-  const queryTokens = (options.query ? normalizeTitle(options.query) : "")
-    .split(" ")
-    .filter((token) => token.length > 1);
 
   for (const group of groups) {
     const seenInEngine = new Set<string>();
@@ -119,11 +124,6 @@ export function fuseResults(
         return;
       }
 
-      const titleNormalized = normalizeTitle(item.title);
-      const titleMatch = queryTokens.length
-        ? queryTokens.filter((token) => titleNormalized.includes(token)).length / queryTokens.length
-        : 0;
-
       buckets.set(key, {
         result: {
           title: item.title,
@@ -135,14 +135,13 @@ export function fuseResults(
         },
         engines: new Set([group.engine]),
         firstRank: index,
-        titleMatch,
       });
     });
   }
 
   const fused = Array.from(buckets.values()).map((bucket) => {
     const result = bucket.result;
-    result.score = Number((result.score + bucket.titleMatch * 0.006).toFixed(6));
+    result.score = Number(result.score.toFixed(6));
     result.engines = Array.from(bucket.engines);
     return { ...result, __firstRank: bucket.firstRank };
   });
@@ -154,5 +153,19 @@ export function fuseResults(
     return a.title.localeCompare(b.title);
   });
 
-  return fused.slice(0, options.limit).map(({ __firstRank: _ignored, ...rest }) => rest);
+  // 域名多样性：同一站点最多 2 条，避免单一引擎/单一站点霸榜
+  const selected: FusedResult[] = [];
+  const domainCounts = new Map<string, number>();
+  const MAX_PER_DOMAIN = 2;
+
+  for (const item of fused) {
+    const host = hostnameOf(item.url);
+    const count = domainCounts.get(host) ?? 0;
+    if (host && count >= MAX_PER_DOMAIN) continue;
+    if (host) domainCounts.set(host, count + 1);
+    selected.push(item);
+    if (selected.length >= options.limit) break;
+  }
+
+  return selected;
 }

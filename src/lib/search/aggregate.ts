@@ -11,7 +11,7 @@ import { resolveEngines } from "../engines";
 import { EngineError, type Engine, type EngineResult, type SafeSearch, type TimeRange } from "../engines/types";
 import { enrichWithSummaries } from "../page-summary";
 import { getEngineSettings } from "../settings";
-import { canonicalizeUrl, fuseResults } from "./rank";
+import { canonicalizeUrl, fuseResults, normalizeTitle } from "./rank";
 import type { EngineRun, EngineRunStatus, SearchResponsePayload } from "./types";
 
 export type { EngineRun, EngineRunStatus, SearchResponsePayload } from "./types";
@@ -63,6 +63,25 @@ function normalizeSafeSearch(value: number | undefined): SafeSearch {
   return 1;
 }
 
+/** 去掉与查询没有任何词面交集的明显无关结果（例如 Bing 返回的无关推荐） */
+export function filterIrrelevant(
+  results: EngineResult[],
+  query: string,
+): { results: EngineResult[]; filtered: number } {
+  const tokens = normalizeTitle(query)
+    .split(" ")
+    .filter((token) => token.length >= 2);
+
+  if (tokens.length === 0) return { results, filtered: 0 };
+
+  const kept = results.filter((result) => {
+    const haystack = normalizeTitle(`${result.title} ${result.snippet} ${result.url}`);
+    return tokens.some((token) => haystack.includes(token));
+  });
+
+  return { results: kept, filtered: results.length - kept.length };
+}
+
 function dedupeEngineResults(results: EngineResult[], limit: number): EngineResult[] {
   const seen = new Set<string>();
   const output: EngineResult[] = [];
@@ -81,13 +100,15 @@ async function runOneEngine(engine: Engine, ctx: Parameters<Engine["search"]>[0]
   const startedAt = Date.now();
   try {
     const rawResults = await engine.search(ctx);
-    const results = dedupeEngineResults(rawResults, ctx.limit);
+    const relevant = filterIrrelevant(rawResults, ctx.query);
+    const results = dedupeEngineResults(relevant.results, ctx.limit);
     return {
       id: engine.id,
       name: engine.name,
       status: results.length > 0 ? "ok" : "empty",
       count: results.length,
       tookMs: Date.now() - startedAt,
+      filtered: relevant.filtered > 0 ? relevant.filtered : undefined,
       results,
     };
   } catch (error) {

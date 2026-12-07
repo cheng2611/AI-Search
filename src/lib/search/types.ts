@@ -29,6 +29,8 @@ export interface EngineRun {
   status: EngineRunStatus;
   count: number;
   tookMs: number;
+  /** 因与查询无任何词面交集而被过滤掉的结果数 */
+  filtered?: number;
   error?: string;
 }
 

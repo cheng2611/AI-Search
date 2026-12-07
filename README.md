@@ -5,12 +5,12 @@
 - 技术栈：Next.js 16 App Router · React 19 · TypeScript 5.9 · Tailwind CSS 4 · Node ≥ 20.9
 - 部署形态：Vercel Serverless（搜索路由 `maxDuration = 60`）或任意 Node 主机
 - 存储：**无数据库 / 无 Redis / 无 KV**，API Key 与引擎配置全部来自环境变量
-- 测试：`npm test`（44 例）
+- 测试：`npm test`（49 例）
 
 ## 特性
 
 - **7 个引擎**：`duckduckgo`、`bing`、`mojeek`、`brave`、`wikipedia`、`stackexchange`、`searxng`（上游）。
-- **并行 + 融合**：`Promise.all` 并行抓取，单引擎独立超时（默认 6s）；URL 规范化去重后按 RRF 排序（`Σ 1/(60+rank)` + 标题命中率加权）。
+- **并行 + 融合**：`Promise.all` 并行抓取，单引擎独立超时（默认 6s）；URL 规范化去重后按 RRF 排序，并做域名多样性限制（同站最多 2 条）与无词面交集结果过滤。
 - **部分失败可用**：每个引擎的 `status`（`ok`/`empty`/`timeout`/`blocked`/`error`）与耗时随响应返回，`meta.degraded` 标记降级，单引擎失败不会 5xx。
 - **四种输出**：`format=json|markdown|text|dsh`，其中 `dsh` 直接返回 DSH provider 归一化结构。
 - **双通道鉴权**：Agent 用环境变量 API Key（仅请求头）；网页端「浏览器 SHA-256 → 服务端 scrypt」登录，会话 Cookie 为 AES-256-GCM。
@@ -384,7 +384,7 @@ _共 1 条结果，耗时 6002ms，引擎状态：duckduckgo:error(0), bing:ok(1
 
 引擎状态：`ok`（有结果）、`empty`（成功但无结果）、`timeout`（超时）、`blocked`（HTTP 403/429 或验证码页）、`error`（网络/解析失败）。
 
-**Vercel 数据中心 IP 被风控**：抓取型引擎可能 403/429 或返回验证码页，表现为 `degraded: true`、多个引擎 `blocked`，而 Wikipedia / Stack Overflow 仍正常。应对：① 配 `BRAVE_API_KEY` 走官方 API（最省事）；② 自建 SearXNG 并配 `SEARXNG_URL`（用自己 VPS 出网，最可控）；③ 保留官方 API 引擎冗余；④ 调小 `ENGINE_TIMEOUT_MS`、增大 `SEARCH_CACHE_TTL`；⑤ 高稳定要求改 VPS 自托管。`blocked` 属正常现象——设计上就是多引擎冗余、部分失败仍可用。
+**Vercel / EdgeOne 数据中心 IP 被风控**：抓取型引擎可能 403/429、返回验证码页，或返回与查询无关的推荐结果。服务端会过滤与查询没有任何词面交集的结果，并限制同站结果数量，但仍可能出现「结果偏少 / 只剩 Stack Overflow」；表现为 `degraded: true`、多个引擎 `blocked` 或 `filtered` 计数。应对：① 配 `BRAVE_API_KEY` 走官方 API（最省事）；② 自建 SearXNG 并配 `SEARXNG_URL`（用自己 VPS 出网，最可控）；③ 保留官方 API 引擎冗余；④ 调小 `ENGINE_TIMEOUT_MS`、增大 `SEARCH_CACHE_TTL`；⑤ 高稳定要求改 VPS 自托管。`blocked` 属正常现象——设计上就是多引擎冗余、部分失败仍可用。
 
 ## 项目结构
 
@@ -406,11 +406,11 @@ tests/           register.mjs · ts-loader.mjs · *.test.ts
 | --- | --- |
 | `npm run dev` / `npm run build` / `npm run start` | 开发 / 生产构建 / 运行生产构建 |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | 运行 `tests/*.test.ts`（44 例） |
+| `npm test` | 运行 `tests/*.test.ts`（49 例） |
 | `npm run hash-password -- "密码"` | 生成 `ADMIN_PASSWORD_HASH`（TTY 下可交互隐藏输入） |
 | `npm run generate-secret` | 生成 `SESSION_SECRET` |
 
-测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 7、env 6、keys 3、rank 5、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4 共 44 例，不访问网络。
+测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 7、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 2 共 49 例，不访问网络。
 
 构建用 Next 16 默认 Turbopack；`next.config.ts` 配安全响应头与 `poweredByHeader`，`maxDuration = 60` 写在搜索/测试路由。
 

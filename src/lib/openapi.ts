@@ -19,6 +19,7 @@ const engineStatusSchema = {
     status: { type: "string", enum: ["ok", "empty", "timeout", "blocked", "error"] },
     count: { type: "integer" },
     tookMs: { type: "integer" },
+    filtered: { type: "integer", description: "因与查询无词面交集被过滤的结果数" },
     error: { type: "string" },
   },
   required: ["id", "name", "status", "count", "tookMs"],

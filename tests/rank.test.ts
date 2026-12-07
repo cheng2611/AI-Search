@@ -88,3 +88,23 @@ test("fuseResults 限制返回数量并跳过非法 URL", () => {
   assert.equal(fused.length, 2);
   assert.equal(fused[0].url, "https://a.example/1");
 });
+
+test("同一域名最多保留 2 条，保证结果多样性", () => {
+  const sameDomain = Array.from({ length: 4 }, (_, index) => ({
+    title: `Same ${index}`,
+    url: `https://same.example/${index}`,
+    snippet: "",
+  }));
+  const other = { title: "Other", url: "https://other.example/x", snippet: "" };
+
+  const fused = fuseResults(
+    [
+      { engine: "bing", results: sameDomain },
+      { engine: "mojeek", results: [other] },
+    ],
+    { limit: 5 },
+  );
+
+  assert.equal(fused.filter((item) => item.url.includes("same.example")).length, 2);
+  assert.ok(fused.some((item) => item.url.includes("other.example")));
+});

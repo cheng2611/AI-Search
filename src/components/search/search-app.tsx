@@ -559,12 +559,15 @@ export function SearchApp({ initialQuery, engines, enabledEngines, siteName }: S
                   {data.engines.map((engine) => (
                     <span
                       key={engine.id}
-                      title={engine.error ?? `${engine.count} 条结果`}
+                      title={engine.error ?? `${engine.count} 条结果${engine.filtered ? `，已过滤 ${engine.filtered} 条无关结果` : ""}`}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${STATUS_STYLES[engine.status]}`}
                     >
                       <span className="font-medium">{engineBadge(engine.id).label}</span>
                       <span className="opacity-70">
-                        {STATUS_LABELS[engine.status]} · {engine.tookMs}ms
+                        {engine.status === "empty" && engine.filtered
+                          ? "无关结果已过滤"
+                          : STATUS_LABELS[engine.status]}{" "}
+                        · {engine.tookMs}ms
                       </span>
                     </span>
                   ))}

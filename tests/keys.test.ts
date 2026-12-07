@@ -52,3 +52,14 @@ test("未配置 API_KEYS 时列表为空、鉴权失败", async () => {
   const auth = await authenticateApiKey("sk_live_anything");
   assert.equal(auth.ok, false);
 });
+
+test("API Key 区分大小写，大小写错误应失败", async () => {
+  process.env.API_KEYS = "sk_live_MixedCaseKey_ABC";
+  resetEnvCache();
+
+  const exact = await authenticateApiKey("sk_live_MixedCaseKey_ABC");
+  assert.equal(exact.ok, true);
+
+  const lower = await authenticateApiKey("sk_live_mixedcasekey_abc");
+  assert.equal(lower.ok, false);
+});
