@@ -4,8 +4,13 @@ import { bing } from "./bing";
 import { mojeek } from "./mojeek";
 import { sogou } from "./sogou";
 import { so360 } from "./so360";
-import { yandex } from "./yandex";
 import { baidu } from "./baidu";
+import { yandex } from "./yandex";
+import { google } from "./google";
+import { yahoo } from "./yahoo";
+import { startpage } from "./startpage";
+import { qwant } from "./qwant";
+import { ecosia } from "./ecosia";
 import { brave } from "./brave";
 import { wikipedia } from "./wikipedia";
 import { stackexchange } from "./stackexchange";
@@ -18,8 +23,13 @@ export const ENGINES: Engine[] = [
   mojeek,
   sogou,
   so360,
-  yandex,
   baidu,
+  yandex,
+  google,
+  yahoo,
+  startpage,
+  qwant,
+  ecosia,
   brave,
   wikipedia,
   stackexchange,

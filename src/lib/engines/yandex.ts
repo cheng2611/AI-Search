@@ -12,7 +12,6 @@ function isYandexRedirect(url: string): boolean {
   }
 }
 
-/** 解析 Yandex 网页结果，独立导出便于测试 */
 export function parseYandexHtml(html: string, limit: number): EngineResult[] {
   const $ = load(html);
   const results: EngineResult[] = [];

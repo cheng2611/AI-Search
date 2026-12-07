@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import type { EngineResult } from "./types";
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -86,4 +87,45 @@ export function unwrapRedirect(href: string, base: string, redirectHosts: string
   } catch {
     return null;
   }
+}
+
+export interface HtmlResultSelectors {
+  item: string;
+  title: string;
+  link: string;
+  snippet: string[];
+  baseUrl: string;
+}
+
+/** 通用 HTML 结果解析，供 Google/Yahoo/Startpage/Ecosia 这类结构相近的引擎复用 */
+export function parseHtmlResults(
+  html: string,
+  selectors: HtmlResultSelectors,
+  limit: number,
+): EngineResult[] {
+  const $ = load(html);
+  const results: EngineResult[] = [];
+  const seen = new Set<string>();
+
+  $(selectors.item).each((_, element) => {
+    if (results.length >= limit) return;
+    const node = $(element);
+    const link = node.find(selectors.link).first();
+    const target = toAbsoluteUrl(link.attr("href"), selectors.baseUrl);
+    if (!target || seen.has(target)) return;
+
+    const title = cleanText(node.find(selectors.title).first().text() || link.text());
+    if (!title) return;
+
+    let snippet = "";
+    for (const selector of selectors.snippet) {
+      snippet = cleanText(node.find(selector).first().text());
+      if (snippet) break;
+    }
+
+    seen.add(target);
+    results.push({ title, url: target, snippet });
+  });
+
+  return results;
 }

@@ -43,13 +43,16 @@ export interface AppEnv {
 }
 
 const DEFAULT_ENGINES = [
-  "duckduckgo",
-  "bing",
-  "mojeek",
   "sogou",
   "so360",
-  "yandex",
   "baidu",
+  "bing",
+  "google",
+  "yahoo",
+  "startpage",
+  "qwant",
+  "ecosia",
+  "yandex",
   "wikipedia",
   "stackexchange",
 ];

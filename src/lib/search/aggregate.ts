@@ -74,7 +74,9 @@ function queryTokens(query: string): string[] {
 }
 
 function haystackOf(result: EngineResult): string {
-  return normalizeTitle(`${result.title} ${result.snippet} ${result.url}`);
+  // 只用标题 + URL 判断相关性；snippet 里经常出现 "server/components" 这类
+  // 偶然词，会把 React Router 之类的结果误判成 React Server Components。
+  return normalizeTitle(`${result.title} ${result.url}`);
 }
 
 /** 去掉与查询没有任何词面交集的明显无关结果（例如 Bing 返回的无关推荐） */

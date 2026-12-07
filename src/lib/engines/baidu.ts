@@ -1,6 +1,6 @@
 import { load } from "cheerio";
 import { EngineError, type Engine, type EngineResult } from "./types";
-import { fetchText } from "./http";
+import { DESKTOP_UA, fetchText } from "./http";
 import { cleanText, toAbsoluteUrl } from "./parse";
 
 function resolveBaiduUrl(link: { attr(name: string): string | undefined }): string | null {
@@ -46,6 +46,48 @@ export function parseBaiduHtml(html: string, limit: number): EngineResult[] {
   return results;
 }
 
+async function resolveBaiduRedirects(
+  results: EngineResult[],
+  timeoutMs: number,
+  signal: AbortSignal | undefined,
+): Promise<EngineResult[]> {
+  const resolved = await Promise.all(
+    results.map(async (result) => {
+      if (!/^https?:\/\/[^/]*baidu\.com\/link/i.test(result.url)) return result;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(2500, timeoutMs));
+      const onAbort = () => controller.abort();
+      signal?.addEventListener("abort", onAbort, { once: true });
+
+      try {
+        const response = await fetch(result.url, {
+          method: "HEAD",
+          redirect: "manual",
+          headers: { "user-agent": DESKTOP_UA },
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        const location = response.headers.get("location");
+        const target = toAbsoluteUrl(location ?? "", "https://www.baidu.com");
+        return target ? { ...result, url: target } : result;
+      } catch {
+        return result;
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+      }
+    }),
+  );
+
+  const seen = new Set<string>();
+  return resolved.filter((result) => {
+    if (seen.has(result.url)) return false;
+    seen.add(result.url);
+    return true;
+  });
+}
+
 export const baidu: Engine = {
   id: "baidu",
   name: "百度",
@@ -74,6 +116,7 @@ export const baidu: Engine = {
       throw new EngineError("blocked", "百度触发了安全验证");
     }
 
-    return parseBaiduHtml(response.body, ctx.limit);
+    const parsed = parseBaiduHtml(response.body, ctx.limit);
+    return resolveBaiduRedirects(parsed, ctx.timeoutMs, ctx.signal);
   },
 };

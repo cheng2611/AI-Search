@@ -70,3 +70,23 @@ test("只命中一个词的结果不够相关（React Router vs React Server Com
   assert.equal(filtered.results.length, 1);
   assert.equal(filtered.results[0].title, "React Server Components guide");
 });
+
+test("snippet 里的偶然词不能救活标题不相关的结果", () => {
+  const results = [
+    {
+      title: "How to push to History in React Router v4?",
+      url: "https://stackoverflow.com/questions/42701129",
+      snippet: "In the current version I can accept a server response and components...",
+    },
+    {
+      title: "React Server Components guide",
+      url: "https://example.com/rsc",
+      snippet: "Server Components and streaming",
+    },
+  ];
+
+  const filtered = filterIrrelevant(results, "React Server Components");
+  assert.equal(filtered.filtered, 1);
+  assert.equal(filtered.results.length, 1);
+  assert.equal(filtered.results[0].title, "React Server Components guide");
+});
