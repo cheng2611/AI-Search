@@ -4,6 +4,7 @@ import { parseBingRss } from "../src/lib/engines/bing.ts";
 import { parseSogouHtml } from "../src/lib/engines/sogou.ts";
 import { parse360Html } from "../src/lib/engines/so360.ts";
 import { parseYandexHtml } from "../src/lib/engines/yandex.ts";
+import { parseBaiduHtml } from "../src/lib/engines/baidu.ts";
 import {
   cleanText,
   decodeEntities,
@@ -153,4 +154,18 @@ test("parseYandexHtml 解析 Yandex 结果", () => {
   assert.equal(results[0].title, "Yandex result");
   assert.equal(results[0].url, "https://example.com/yandex");
   assert.equal(results[0].snippet, "Yandex snippet");
+});
+
+test("parseBaiduHtml 优先使用 data-landurl", () => {
+  const html = `
+    <div class="result">
+      <h3><a href="https://www.baidu.com/link?url=encrypted" data-landurl="https://example.com/baidu">百度结果</a></h3>
+      <div class="c-abstract">百度摘要</div>
+    </div>`;
+
+  const results = parseBaiduHtml(html, 10);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].title, "百度结果");
+  assert.equal(results[0].url, "https://example.com/baidu");
+  assert.equal(results[0].snippet, "百度摘要");
 });

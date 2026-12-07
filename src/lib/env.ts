@@ -49,6 +49,7 @@ const DEFAULT_ENGINES = [
   "sogou",
   "so360",
   "yandex",
+  "baidu",
   "wikipedia",
   "stackexchange",
 ];

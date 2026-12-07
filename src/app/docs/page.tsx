@@ -353,7 +353,7 @@ print(data["results"][0]["title"])`;
               英文技术查询仍建议保留 Stack Overflow / Wikipedia。
             </li>
             <li>
-              <span className="text-ink">Yandex</span>：海外出口可能可用；数据中心 IP 可能触发验证码，服务端会标记为 blocked。
+              <span className="text-ink">Yandex / 百度</span>：海外/国内出口可能可用；数据中心 IP 可能触发验证码或安全验证，服务端会标记为 blocked。
             </li>
             <li>
               <span className="text-ink">Brave</span>：配置 <code className="font-mono">BRAVE_API_KEY</code>{" "}

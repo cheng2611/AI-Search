@@ -26,7 +26,7 @@ beforeEach(() => {
 
 test("默认值：引擎、语言、限流、缓存、会话", () => {
   const env = getEnv();
-  assert.deepEqual(env.defaultEngines, ["duckduckgo", "bing", "mojeek", "sogou", "so360", "yandex", "wikipedia", "stackexchange"]);
+  assert.deepEqual(env.defaultEngines, ["duckduckgo", "bing", "mojeek", "sogou", "so360", "yandex", "baidu", "wikipedia", "stackexchange"]);
   assert.equal(env.defaultLanguage, "zh-CN");
   assert.equal(env.rateLimitPerMinute, 30);
   assert.equal(env.engineTimeoutMs, 6000);
