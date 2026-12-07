@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterIrrelevant } from "../src/lib/search/aggregate.ts";
+import { assessEngineRelevance, filterIrrelevant } from "../src/lib/search/aggregate.ts";
 
 test("过滤与查询没有任何词面交集的结果", () => {
   const results = [
@@ -19,4 +19,42 @@ test("查询词为空时不过滤", () => {
   const filtered = filterIrrelevant(results, "  ");
   assert.equal(filtered.filtered, 0);
   assert.equal(filtered.results.length, 1);
+});
+
+test("整批结果与查询完全无关时丢弃整个引擎", () => {
+  const dirty = Array.from({ length: 5 }, (_, index) => ({
+    title: `Fix Bluetooth problem ${index}`,
+    url: `https://support.example/bluetooth-${index}`,
+    snippet: "Windows Bluetooth troubleshooting",
+  }));
+
+  const assessment = assessEngineRelevance(dirty, "Next.js App Router", 0.8);
+  assert.equal(assessment.keep, false);
+  assert.equal(assessment.coverage, 0);
+  assert.deepEqual(assessment.missing.sort(), ["app", "js", "next", "router"].sort());
+});
+
+test("整批结果覆盖查询词时保留", () => {
+  const valid = [
+    { title: "Next.js App Router", url: "https://nextjs.org/docs/app", snippet: "App Router docs" },
+    { title: "App Router vs Pages Router", url: "https://example.com/router", snippet: "Next.js routing" },
+  ];
+
+  const assessment = assessEngineRelevance(valid, "Next.js App Router", 0.8);
+  assert.equal(assessment.keep, true);
+  assert.equal(assessment.coverage, 1);
+  assert.deepEqual(assessment.missing, []);
+});
+
+test("缺少查询中的关键技术词时丢弃整批泛化结果", () => {
+  const generic = Array.from({ length: 5 }, (_, index) => ({
+    title: `Python 基础教程 ${index}`,
+    url: `https://example.com/python-${index}`,
+    snippet: "Python 入门教程",
+  }));
+
+  const assessment = assessEngineRelevance(generic, "python asyncio 教程", 0.8);
+  assert.equal(assessment.keep, false);
+  assert.ok(assessment.coverage < 0.8);
+  assert.deepEqual(assessment.missing, ["asyncio"]);
 });

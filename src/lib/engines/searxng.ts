@@ -47,6 +47,10 @@ export const searxng: Engine = {
     url.searchParams.set("pageno", String(ctx.page));
     url.searchParams.set("safesearch", String(ctx.safeSearch));
     if (ctx.timeRange) url.searchParams.set("time_range", ctx.timeRange);
+    const selectedEngines = getEnv().searxngEngines;
+    if (selectedEngines.length > 0) {
+      url.searchParams.set("engines", selectedEngines.join(","));
+    }
 
     const response = await fetchText(url.toString(), {
       timeoutMs: ctx.timeoutMs,

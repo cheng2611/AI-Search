@@ -63,23 +63,57 @@ function normalizeSafeSearch(value: number | undefined): SafeSearch {
   return 1;
 }
 
+function queryTokens(query: string): string[] {
+  return Array.from(
+    new Set(
+      normalizeTitle(query)
+        .split(" ")
+        .filter((token) => token.length >= 2),
+    ),
+  );
+}
+
+function haystackOf(result: EngineResult): string {
+  return normalizeTitle(`${result.title} ${result.snippet} ${result.url}`);
+}
+
 /** 去掉与查询没有任何词面交集的明显无关结果（例如 Bing 返回的无关推荐） */
 export function filterIrrelevant(
   results: EngineResult[],
   query: string,
 ): { results: EngineResult[]; filtered: number } {
-  const tokens = normalizeTitle(query)
-    .split(" ")
-    .filter((token) => token.length >= 2);
-
+  const tokens = queryTokens(query);
   if (tokens.length === 0) return { results, filtered: 0 };
 
   const kept = results.filter((result) => {
-    const haystack = normalizeTitle(`${result.title} ${result.snippet} ${result.url}`);
+    const haystack = haystackOf(result);
     return tokens.some((token) => haystack.includes(token));
   });
 
   return { results: kept, filtered: results.length - kept.length };
+}
+
+/**
+ * 引擎整批结果的相关性门禁。
+ * 单个结果无关可以丢掉；如果整批结果连查询词都覆盖不到（典型是 Bing
+ * 对数据中心 IP 返回无关推荐），则整批丢弃，避免污染融合排序。
+ */
+export function assessEngineRelevance(
+  results: EngineResult[],
+  query: string,
+  threshold: number,
+): { keep: boolean; coverage: number; missing: string[] } {
+  const tokens = queryTokens(query);
+  if (results.length === 0 || tokens.length === 0) {
+    return { keep: results.length > 0, coverage: 1, missing: [] };
+  }
+
+  const missing = tokens.filter((token) => {
+    return !results.some((result) => haystackOf(result).includes(token));
+  });
+  const coverage = (tokens.length - missing.length) / tokens.length;
+
+  return { keep: coverage >= threshold, coverage, missing };
 }
 
 function dedupeEngineResults(results: EngineResult[], limit: number): EngineResult[] {
@@ -100,6 +134,27 @@ async function runOneEngine(engine: Engine, ctx: Parameters<Engine["search"]>[0]
   const startedAt = Date.now();
   try {
     const rawResults = await engine.search(ctx);
+
+    if (rawResults.length > 0) {
+      const assessment = assessEngineRelevance(
+        rawResults,
+        ctx.query,
+        getEnv().engineRelevanceThreshold,
+      );
+      if (!assessment.keep) {
+        return {
+          id: engine.id,
+          name: engine.name,
+          status: "error",
+          count: 0,
+          tookMs: Date.now() - startedAt,
+          filtered: rawResults.length,
+          error: `上游结果与查询相关性过低（词覆盖率 ${Math.round(assessment.coverage * 100)}%），已丢弃`,
+          results: [],
+        };
+      }
+    }
+
     const relevant = filterIrrelevant(rawResults, ctx.query);
     const results = dedupeEngineResults(relevant.results, ctx.limit);
     return {

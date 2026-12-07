@@ -36,6 +36,8 @@ export interface AppEnv {
   summaryTimeoutMs: number;
   braveApiKey: string | null;
   searxngUrl: string | null;
+  searxngEngines: string[];
+  engineRelevanceThreshold: number;
   siteName: string;
   isProd: boolean;
 }
@@ -53,6 +55,14 @@ function int(name: string, fallback: number, min: number, max: number): number {
   const raw = str(name);
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function float(name: string, fallback: number, min: number, max: number): number {
+  const raw = str(name);
+  if (!raw) return fallback;
+  const parsed = Number.parseFloat(raw);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, parsed));
 }
@@ -99,6 +109,8 @@ export function getEnv(): AppEnv {
     summaryTimeoutMs: int("SUMMARY_TIMEOUT_MS", 2500, 800, 6000),
     braveApiKey: str("BRAVE_API_KEY"),
     searxngUrl: str("SEARXNG_URL"),
+    searxngEngines: list("SEARXNG_ENGINES", []),
+    engineRelevanceThreshold: float("ENGINE_RELEVANCE_THRESHOLD", 0.8, 0.5, 1),
     siteName: str("SITE_NAME") ?? "AI Search",
     isProd: process.env.NODE_ENV === "production",
   };

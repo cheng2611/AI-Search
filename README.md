@@ -5,13 +5,14 @@
 - 技术栈：Next.js 16 App Router · React 19 · TypeScript 5.9 · Tailwind CSS 4 · Node ≥ 20.9
 - 部署形态：Vercel Serverless（搜索路由 `maxDuration = 60`）或任意 Node 主机
 - 存储：**无数据库 / 无 Redis / 无 KV**，API Key 与引擎配置全部来自环境变量
-- 测试：`npm test`（49 例）
+- 测试：`npm test`（52 例）
 
 ## 特性
 
 - **7 个引擎**：`duckduckgo`、`bing`、`mojeek`、`brave`、`wikipedia`、`stackexchange`、`searxng`（上游）。
 - **并行 + 融合**：`Promise.all` 并行抓取，单引擎独立超时（默认 6s）；URL 规范化去重后按 RRF 排序，并做域名多样性限制（同站最多 2 条）与无词面交集结果过滤。
 - **部分失败可用**：每个引擎的 `status`（`ok`/`empty`/`timeout`/`blocked`/`error`）与耗时随响应返回，`meta.degraded` 标记降级，单引擎失败不会 5xx。
+- **结果质量门禁**：同域名最多 2 条；与查询无词面交集的结果丢弃；某引擎整批结果词覆盖率低于 `ENGINE_RELEVANCE_THRESHOLD` 时整批丢弃（拦截 Bing 对数据中心 IP 返回的无关推荐）。
 - **四种输出**：`format=json|markdown|text|dsh`，其中 `dsh` 直接返回 DSH provider 归一化结构。
 - **双通道鉴权**：Agent 用环境变量 API Key（仅请求头）；网页端「浏览器 SHA-256 → 服务端 scrypt」登录，会话 Cookie 为 AES-256-GCM。
 - **零外部依赖**：搜索缓存与限流均为进程内实现；不需要部署 Redis，也不需要维护数据库。
@@ -95,6 +96,8 @@ curl -s "http://localhost:3000/api/v1/search?q=next.js&limit=3" \
 | `SESSION_SECRET` | **必填**（登录需要） | — | ≥ 16 字符（建议 32+），AES-256-GCM 会话密钥；别名 `AUTH_SECRET` |
 | `API_KEYS` | **必填**（Agent 接入） | 空 | 逗号/空格/换行分隔，多个 Agent 建议一 Key 一个；修改后需 Redeploy |
 | `SEARCH_ENGINES` | 可选 | `duckduckgo,bing,mojeek,wikipedia,stackexchange` | 默认启用引擎；修改后需 Redeploy |
+| `ENGINE_RELEVANCE_THRESHOLD` | 可选 | `0.8` | 引擎整批结果词覆盖率低于该值时整批丢弃，0.5–1.0 |
+| `SEARXNG_ENGINES` | 可选 | 空 | 只请求 SearXNG 实例中的指定引擎，如 `yandex,google,brave` |
 | `DEFAULT_LANGUAGE` | 可选 | `zh-CN` | BCP-47，影响 DDG 区域 / Bing 语言 / Wikipedia 语言站 |
 | `ENGINE_TIMEOUT_MS` | 可选 | `6000` | 单引擎超时，1000–20000（越界钳制） |
 | `SEARCH_CACHE_TTL` | 可选 | `60` | 进程内结果缓存秒数，0–3600；`0` 关闭 |
@@ -382,7 +385,9 @@ _共 1 条结果，耗时 6002ms，引擎状态：duckduckgo:error(0), bing:ok(1
 | `stackexchange` | Stack Overflow | `api` | — | ✅ | Stack Exchange 官方 API 2.3，配额按 IP |
 | `searxng` | SearXNG 上游 | `upstream` | `SEARXNG_URL` | ❌ | 转发到自建实例 `/search?format=json`；需加入 `SEARCH_ENGINES` |
 
-引擎状态：`ok`（有结果）、`empty`（成功但无结果）、`timeout`（超时）、`blocked`（HTTP 403/429 或验证码页）、`error`（网络/解析失败）。
+引擎状态：`ok`（有结果）、`empty`（成功但无结果）、`timeout`（超时）、`blocked`（HTTP 403/429 或验证码页）、`error`（网络/解析失败，或整批结果相关性过低被丢弃）。
+
+**SearXNG 可用引擎**：官方当前支持 **261 个引擎，默认启用 80 个**（见 [Configured Engines](https://docs.searxng.org/user/configured_engines.html)）。通用 web 类包括 `bing`、`brave`、`duckduckgo`、`google`、`qwant`、`yahoo`、`yandex`、`yep`、`baidu`、`360search`、`sogou`、`quark`、`startpage`、`seznam`、`naver` 等；`yandex` 默认是 `disabled: true`，需要在自建实例的 `settings.yml` 里启用，并用 `SEARXNG_ENGINES=yandex,...` 让本服务只请求它。SearXNG 实例必须开启 `formats: [html, json]`。
 
 **Vercel / EdgeOne 数据中心 IP 被风控**：抓取型引擎可能 403/429、返回验证码页，或返回与查询无关的推荐结果。服务端会过滤与查询没有任何词面交集的结果，并限制同站结果数量，但仍可能出现「结果偏少 / 只剩 Stack Overflow」；表现为 `degraded: true`、多个引擎 `blocked` 或 `filtered` 计数。应对：① 配 `BRAVE_API_KEY` 走官方 API（最省事）；② 自建 SearXNG 并配 `SEARXNG_URL`（用自己 VPS 出网，最可控）；③ 保留官方 API 引擎冗余；④ 调小 `ENGINE_TIMEOUT_MS`、增大 `SEARCH_CACHE_TTL`；⑤ 高稳定要求改 VPS 自托管。`blocked` 属正常现象——设计上就是多引擎冗余、部分失败仍可用。
 
@@ -406,11 +411,11 @@ tests/           register.mjs · ts-loader.mjs · *.test.ts
 | --- | --- |
 | `npm run dev` / `npm run build` / `npm run start` | 开发 / 生产构建 / 运行生产构建 |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | 运行 `tests/*.test.ts`（49 例） |
+| `npm test` | 运行 `tests/*.test.ts`（52 例） |
 | `npm run hash-password -- "密码"` | 生成 `ADMIN_PASSWORD_HASH`（TTY 下可交互隐藏输入） |
 | `npm run generate-secret` | 生成 `SESSION_SECRET` |
 
-测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 7、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 2 共 49 例，不访问网络。
+测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 7、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 5 共 52 例，不访问网络。
 
 构建用 Next 16 默认 Turbopack；`next.config.ts` 配安全响应头与 `poweredByHeader`，`maxDuration = 60` 写在搜索/测试路由。
 
