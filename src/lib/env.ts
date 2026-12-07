@@ -42,7 +42,15 @@ export interface AppEnv {
   isProd: boolean;
 }
 
-const DEFAULT_ENGINES = ["duckduckgo", "bing", "mojeek", "wikipedia", "stackexchange"];
+const DEFAULT_ENGINES = [
+  "duckduckgo",
+  "bing",
+  "mojeek",
+  "sogou",
+  "so360",
+  "wikipedia",
+  "stackexchange",
+];
 
 function str(name: string): string | null {
   const raw = process.env[name];

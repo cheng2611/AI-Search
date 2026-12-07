@@ -346,7 +346,11 @@ print(data["results"][0]["title"])`;
           <ul className="mt-3 space-y-2 text-[11px] leading-relaxed text-muted">
             <li>
               <span className="text-ink">DuckDuckGo / Bing / Mojeek</span>：网页端点抓取，无需 Key；
-              在 Vercel 等数据中心 IP 上可能被风控（表现为 403 或超时），属正常现象，其余引擎仍会返回结果。
+              在 Vercel / EdgeOne 等数据中心 IP 上可能被风控（403、超时或返回无关推荐），服务端会过滤/整批丢弃。
+            </li>
+            <li>
+              <span className="text-ink">搜狗 / 360 搜索</span>：国内出口更可用的中文网页源，适合中文查询；
+              英文技术查询仍建议保留 Stack Overflow / Wikipedia。
             </li>
             <li>
               <span className="text-ink">Brave</span>：配置 <code className="font-mono">BRAVE_API_KEY</code>{" "}

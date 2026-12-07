@@ -2,6 +2,8 @@ import { getEnv } from "../env";
 import { duckduckgo } from "./duckduckgo";
 import { bing } from "./bing";
 import { mojeek } from "./mojeek";
+import { sogou } from "./sogou";
+import { so360 } from "./so360";
 import { brave } from "./brave";
 import { wikipedia } from "./wikipedia";
 import { stackexchange } from "./stackexchange";
@@ -12,6 +14,8 @@ export const ENGINES: Engine[] = [
   duckduckgo,
   bing,
   mojeek,
+  sogou,
+  so360,
   brave,
   wikipedia,
   stackexchange,

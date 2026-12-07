@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseBingRss } from "../src/lib/engines/bing.ts";
+import { parseSogouHtml } from "../src/lib/engines/sogou.ts";
+import { parse360Html } from "../src/lib/engines/so360.ts";
 import {
   cleanText,
   decodeEntities,
@@ -95,4 +97,41 @@ test("unwrapRedirect 解开 DuckDuckGo 跳转链接", () => {
 
 test("cleanText 折叠空白", () => {
   assert.equal(cleanText("  a \n\t b  "), "a b");
+});
+
+test("parseSogouHtml 解析搜狗结果", () => {
+  const html = `
+    <div class="vrwrap">
+      <h3><a href="https://example.com/nextjs">Next.js App Router Guide</a></h3>
+      <div class="base-ellipsis">Learn App Router layouts and routing.</div>
+    </div>
+    <div class="vrwrap">
+      <h3><a href="https://example.com/second">Second result</a></h3>
+      <div class="base-ellipsis">Second snippet</div>
+    </div>`;
+
+  const results = parseSogouHtml(html, 10);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].title, "Next.js App Router Guide");
+  assert.equal(results[0].url, "https://example.com/nextjs");
+  assert.equal(results[0].snippet, "Learn App Router layouts and routing.");
+});
+
+test("parse360Html 解析 360 跳转链接", () => {
+  const html = `
+    <div class="res-list">
+      <div class="res-title"><a href="https://m.so.com/jump?u=https%3A%2F%2Fexample.com%2Fnext&m=1">Next.js 教程</a></div>
+      <div class="summary">App Router 使用说明</div>
+    </div>
+    <div class="res-list">
+      <div class="res-title"><a href="https://example.com/direct">Direct result</a></div>
+      <div class="summary">Direct snippet</div>
+    </div>`;
+
+  const results = parse360Html(html, 10);
+  assert.equal(results.length, 2);
+  assert.equal(results[0].title, "Next.js 教程");
+  assert.equal(results[0].url, "https://example.com/next");
+  assert.equal(results[0].snippet, "App Router 使用说明");
+  assert.equal(results[1].url, "https://example.com/direct");
 });
