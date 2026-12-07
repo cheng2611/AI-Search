@@ -5,14 +5,14 @@
 - 技术栈：Next.js 16 App Router · React 19 · TypeScript 5.9 · Tailwind CSS 4 · Node ≥ 20.9
 - 部署形态：Vercel Serverless（搜索路由 `maxDuration = 60`）或任意 Node 主机
 - 存储：**无数据库 / 无 Redis / 无 KV**，API Key 与引擎配置全部来自环境变量
-- 测试：`npm test`（59 例）
+- 测试：`npm test`（56 例）
 
 ## 特性
 
-- **16 个引擎（默认启用 12 个）**：`duckduckgo`、`bing`、`mojeek`、`sogou`、`so360`、`baidu`、`yandex`、`google`、`yahoo`、`startpage`、`qwant`、`ecosia`、`brave`、`wikipedia`、`stackexchange`、`searxng`（上游）。
+- **5 个实测可用引擎**：`sogou`、`so360`、`baidu`、`wikipedia`、`stackexchange`（EdgeOne 出口实测；其余直抓源已删除）。
 - **并行 + 融合**：`Promise.all` 并行抓取，单引擎独立超时（默认 6s）；URL 规范化去重后按 RRF 排序，并做域名多样性限制（同站最多 2 条）与无词面交集结果过滤。
 - **部分失败可用**：每个引擎的 `status`（`ok`/`empty`/`timeout`/`blocked`/`error`）与耗时随响应返回，`meta.degraded` 标记降级，单引擎失败不会 5xx。
-- **结果质量门禁**：同域名最多 2 条；与查询无词面交集的结果丢弃；某引擎整批结果词覆盖率低于 `ENGINE_RELEVANCE_THRESHOLD` 时整批丢弃（拦截 Bing 对数据中心 IP 返回的无关推荐）。
+- **结果质量门禁**：同域名最多 2 条；与查询无词面交集的结果丢弃；某引擎整批结果词覆盖率低于 `ENGINE_RELEVANCE_THRESHOLD` 时整批丢弃。
 - **四种输出**：`format=json|markdown|text|dsh`，其中 `dsh` 直接返回 DSH provider 归一化结构。
 - **双通道鉴权**：Agent 用环境变量 API Key（仅请求头）；网页端「浏览器 SHA-256 → 服务端 scrypt」登录，会话 Cookie 为 AES-256-GCM。
 - **零外部依赖**：搜索缓存与限流均为进程内实现；不需要部署 Redis，也不需要维护数据库。
@@ -30,8 +30,7 @@ Next.js 16 App Router（Node runtime，Turbopack 构建）
    ├─ /api/admin/*   ── 会话校验 + 写操作同源校验   ┘        │
    └─ /api/v1/health、/api/openapi.json（公开）              ▼
                         引擎适配器并行（Promise.all，单引擎超时）
-              duckduckgo · bing · mojeek · sogou · so360 · baidu · yandex · google · yahoo · startpage · qwant · ecosia
-              brave · wikipedia · stackexchange · searxng
+              sogou · so360 · baidu · wikipedia · stackexchange
                                                              │
                                                              ▼
                         URL 规范化去重 → RRF 融合（k=60）
@@ -96,9 +95,8 @@ curl -s "http://localhost:3000/api/v1/search?q=next.js&limit=3" \
 | `ADMIN_PASSWORD` | 备选（仅本地调试） | — | 明文；服务端用 `SHA-256(明文)` 与浏览器摘要比对 |
 | `SESSION_SECRET` | **必填**（登录需要） | — | ≥ 16 字符（建议 32+），AES-256-GCM 会话密钥；别名 `AUTH_SECRET` |
 | `API_KEYS` | **必填**（Agent 接入） | 空 | 逗号/空格/换行分隔，多个 Agent 建议一 Key 一个；修改后需 Redeploy |
-| `SEARCH_ENGINES` | 可选 | `sogou,so360,baidu,bing,google,yahoo,startpage,qwant,ecosia,yandex,wikipedia,stackexchange` | 默认启用引擎；修改后需 Redeploy |
+| `SEARCH_ENGINES` | 可选 | `sogou,so360,baidu,wikipedia,stackexchange` | 默认启用引擎；修改后需 Redeploy |
 | `ENGINE_RELEVANCE_THRESHOLD` | 可选 | `0.8` | 引擎整批结果词覆盖率低于该值时整批丢弃，0.5–1.0 |
-| `SEARXNG_ENGINES` | 可选 | 空 | 只请求 SearXNG 实例中的指定引擎，如 `yandex,google,brave` |
 | `DEFAULT_LANGUAGE` | 可选 | `zh-CN` | BCP-47，影响 DDG 区域 / Bing 语言 / Wikipedia 语言站 |
 | `ENGINE_TIMEOUT_MS` | 可选 | `6000` | 单引擎超时，1000–20000（越界钳制） |
 | `SEARCH_CACHE_TTL` | 可选 | `60` | 进程内结果缓存秒数，0–3600；`0` 关闭 |
@@ -107,8 +105,6 @@ curl -s "http://localhost:3000/api/v1/search?q=next.js&limit=3" \
 | `SUMMARY_TIMEOUT_MS` | 可选 | `2500` | 单页抓取超时（毫秒），800–6000 |
 | `RATE_LIMIT_PER_MINUTE` | 可选 | `30` | 每 API Key 每分钟请求上限，1–600（进程内计数） |
 | `ADMIN_SESSION_HOURS` | 可选 | `12` | 管理员会话有效期（小时），1–168 |
-| `BRAVE_API_KEY` | 可选 | — | 配置后 `brave` 走官方 API；还需加入 `SEARCH_ENGINES` |
-| `SEARXNG_URL` | 可选 | — | 启用 `searxng` 上游；还需加入 `SEARCH_ENGINES` |
 | `SITE_NAME` | 可选 | `AI Search` | 页面/后台显示名 |
 
 补充：空字符串等同未配置；布尔只认 `1/true/yes/on`；数值非法或越界会被钳制。另有构建期内联变量 `NEXT_PUBLIC_APP_NAME`（默认 `AI Search`，只影响 `<title>`，需重新构建）。优先级：`SESSION_SECRET` > `AUTH_SECRET`；`ADMIN_PASSWORD_HASH` > `ADMIN_PASSWORD`。
@@ -121,7 +117,7 @@ curl -s "http://localhost:3000/api/v1/search?q=next.js&limit=3" \
    - `ADMIN_PASSWORD_HASH`：`npm run hash-password` 的**原始输出**（`$` 不转义、不带外层引号）
    - `SESSION_SECRET`：`npm run generate-secret` 的输出
    - `API_KEYS`：至少 1 个，格式 `sk_live_xxx`；多个用逗号/换行分隔
-   - 可选：`SEARCH_ENGINES`、`DEFAULT_LANGUAGE`、`RATE_LIMIT_PER_MINUTE`、`BRAVE_API_KEY`、`SEARXNG_URL`、`SITE_NAME`
+   - 可选：`SEARCH_ENGINES`、`DEFAULT_LANGUAGE`、`RATE_LIMIT_PER_MINUTE`、`SITE_NAME`
 4. **部署**：不需要 Redis/KV/数据库。点 Deploy 后访问 `/login`，登录后到 `/admin` 检查配置。
 5. **修改配置**：环境变量修改后必须 **Redeploy**；`API_KEYS` / `SEARCH_ENGINES` 都是部署级配置。
 
@@ -184,7 +180,7 @@ curl -s "https://your-domain/api/v1/search?q=next.js%20app%20router&limit=5" \
 # POST（结构化传参）
 curl -s -X POST "https://your-domain/api/v1/search" \
   -H "X-API-Key: sk_live_xxx" -H "Content-Type: application/json" \
-  -d '{"q":"vector database","limit":5,"engines":["bing","wikipedia"]}'
+  -d '{"q":"vector database","limit":5,"engines":["baidu","wikipedia"]}'
 
 # Markdown 输出（直接喂给 LLM）
 curl -s "https://your-domain/api/v1/search?q=rust%20async&format=markdown" \
@@ -213,18 +209,18 @@ res = requests.get("https://your-domain/api/v1/search", params={"q": "next.js", 
       "title": "App Router | Next.js",
       "url": "https://nextjs.org/docs/app",
       "snippet": "The App Router uses React Server Components ...",
-      "engines": ["bing", "duckduckgo"],
+      "engines": ["baidu", "sogou"],
       "score": 0.0321
     }
   ],
   "engines": [
-    { "id": "bing", "name": "Bing", "status": "ok", "count": 10, "tookMs": 388 },
-    { "id": "mojeek", "name": "Mojeek", "status": "blocked", "count": 0, "tookMs": 180, "error": "HTTP 403" }
+    { "id": "baidu", "name": "百度", "status": "ok", "count": 10, "tookMs": 388 },
+    { "id": "wikipedia", "name": "Wikipedia", "status": "ok", "count": 2, "tookMs": 180 }
   ],
   "meta": {
     "requestId": "req_9f2c4a1b7d3e5f60", "tookMs": 640, "total": 10,
     "page": 1, "limit": 10, "cached": false, "degraded": true,
-    "failedEngines": ["mojeek"], "enginesRequested": ["bing", "mojeek"],
+    "failedEngines": [], "enginesRequested": ["baidu", "sogou"],
     "timestamp": 1764729600000, "version": "1.0.0"
   }
 }
@@ -280,10 +276,10 @@ DSH 的 `web_search` 工具通过 provider 插件取数，provider 的返回值�
 
 1. [Speedtest by Ookla](https://www.speedtest.net/)
    测速工具……
-   - 来源引擎：bing · 相关度：0.0224
+   - 来源引擎：baidu · 相关度：0.0224
 
 ---
-_共 1 条结果，耗时 6002ms，引擎状态：duckduckgo:error(0), bing:ok(10), mojeek:blocked(0)_
+_共 1 条结果，耗时 6002ms，引擎状态：baidu:ok(10), sogou:ok(8)_
 ```
 
 `format=text`（`text/plain; charset=utf-8`）为无 Markdown 标记的纯文本列表。两者均带 `cache-control: no-store` 与 `X-Request-Id`、`X-RateLimit-*` 头。
@@ -376,30 +372,17 @@ _共 1 条结果，耗时 6002ms，引擎状态：duckduckgo:error(0), bing:ok(1
 
 ## 搜索引擎与风控
 
-| id | 名称 | 模式 | 需要变量 | 默认启用 | 说明 |
-| --- | --- | --- | --- | --- | --- |
-| `duckduckgo` | DuckDuckGo | `html` | — | ✅ | 抓取 `html.duckduckgo.com`，按 `lang` 选区域 |
-| `bing` | Bing | `html` | — | ✅ | 抓取 `www.bing.com/search` 的 RSS 输出；数据中心 IP 可能返回脏数据，由整批相关性门禁丢弃 |
-| `mojeek` | Mojeek | `html` | — | ✅ | 独立索引；部分数据中心出口会被 403/风控 |
-| `sogou` | 搜狗 | `html` | — | ✅ | 抓取 `www.sogou.com/web`，国内出口可用，中文内容覆盖较好 |
-| `so360` | 360 搜索 | `html` | — | ✅ | 抓取 `m.so.com/s` 移动版，国内出口可用 |
-| `baidu` | 百度 | `html` | — | ✅ | 抓取 `www.baidu.com/s`，国内出口可用；数据中心 IP 可能触发安全验证 |
-| `yandex` | Yandex | `html` | — | ✅ | 抓取 `yandex.com/search`；海外出口可能可用 |
-| `google` | Google | `html` | — | ✅ | 抓取 `google.com/search`；部分出口要求 JS/同意页，可能 blocked |
-| `yahoo` | Yahoo | `html` | — | ✅ | 抓取 `search.yahoo.com`；部分出口 500/风控 |
-| `startpage` | Startpage | `html` | — | ✅ | 抓取 `startpage.com`；Anubis 挑战可能 blocked |
-| `qwant` | Qwant | `api` | — | ✅ | 调用 Qwant JSON API；数据中心 IP 可能 403 |
-| `ecosia` | Ecosia | `html` | — | ✅ | 抓取 `ecosia.org`；可能被 Firewall 403 |
-| `brave` | Brave Search | `html`→`api` | `BRAVE_API_KEY`（可选） | ❌ | 未配 Key 时抓网页（易被风控），配 Key 后走官方 API；需加入 `SEARCH_ENGINES` |
-| `wikipedia` | Wikipedia | `api` | — | ✅ | MediaWiki 官方 API，按 `lang` 选语言站，最稳定 |
-| `stackexchange` | Stack Overflow | `api` | — | ✅ | Stack Exchange 官方 API 2.3，配额按 IP |
-| `searxng` | SearXNG 上游 | `upstream` | `SEARXNG_URL` | ❌ | 转发到自建实例 `/search?format=json`；需加入 `SEARCH_ENGINES` |
+| id | 名称 | 模式 | 默认启用 | 说明 |
+| --- | --- | --- | --- | --- |
+| `sogou` | 搜狗 | `html` | ✅ | 抓取 `www.sogou.com/web`，EdgeOne 实测可用，中文网页覆盖好 |
+| `so360` | 360 搜索 | `html` | ✅ | 抓取 `m.so.com/s` 移动版，EdgeOne 实测可用 |
+| `baidu` | 百度 | `html` | ✅ | 抓取 `www.baidu.com/s`，会把 `/link?url=` 还原为真实 URL；EdgeOne 实测可用 |
+| `wikipedia` | Wikipedia | `api` | ✅ | MediaWiki 官方 API，实体类查询稳定 |
+| `stackexchange` | Stack Overflow | `api` | ✅ | Stack Exchange 官方 API，技术问答稳定 |
 
 引擎状态：`ok`（有结果）、`empty`（成功但无结果）、`timeout`（超时）、`blocked`（HTTP 403/429 或验证码页）、`error`（网络/解析失败，或整批结果相关性过低被丢弃）。
 
-**SearXNG 可用引擎**：官方当前支持 **261 个引擎，默认启用 80 个**（见 [Configured Engines](https://docs.searxng.org/user/configured_engines.html)）。通用 web 类包括 `bing`、`brave`、`duckduckgo`、`google`、`qwant`、`yahoo`、`yandex`、`yep`、`baidu`、`360search`、`sogou`、`quark`、`startpage`、`seznam`、`naver` 等；`yandex` 默认是 `disabled: true`，需要在自建实例的 `settings.yml` 里启用，并用 `SEARXNG_ENGINES=yandex,...` 让本服务只请求它。SearXNG 实例必须开启 `formats: [html, json]`。
-
-**Vercel / EdgeOne 数据中心 IP 被风控**：抓取型引擎可能 403/429、返回验证码页，或返回与查询无关的推荐结果。服务端会过滤与查询没有任何词面交集的结果，并限制同站结果数量，但仍可能出现「结果偏少 / 只剩 Stack Overflow」；表现为 `degraded: true`、多个引擎 `blocked` 或 `filtered` 计数。应对：① 配 `BRAVE_API_KEY` 走官方 API（最省事）；② 自建 SearXNG 并配 `SEARXNG_URL`（用自己 VPS 出网，最可控）；③ 保留官方 API 引擎冗余；④ 调小 `ENGINE_TIMEOUT_MS`、增大 `SEARCH_CACHE_TTL`；⑤ 高稳定要求改 VPS 自托管。`blocked` 属正常现象——设计上就是多引擎冗余、部分失败仍可用。
+**EdgeOne 出口实测结论**：Google、Yahoo、Startpage、Qwant、Ecosia、Yandex、Bing、DuckDuckGo、Mojeek 在该出口全部 blocked 或返回脏数据，已从代码中删除；保留的 5 个引擎（搜狗、360、百度、Wikipedia、Stack Overflow）是实测可用集合。百度会把 `/link?url=` 跳转还原成真实 URL，例如直接返回 `https://nextjs.org/docs/app`。如果换到其他出口（VPS/海外机房），可以按需重新加回对应适配器。
 
 ## 项目结构
 
@@ -421,11 +404,11 @@ tests/           register.mjs · ts-loader.mjs · *.test.ts
 | --- | --- |
 | `npm run dev` / `npm run build` / `npm run start` | 开发 / 生产构建 / 运行生产构建 |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | 运行 `tests/*.test.ts`（59 例） |
+| `npm test` | 运行 `tests/*.test.ts`（56 例） |
 | `npm run hash-password -- "密码"` | 生成 `ADMIN_PASSWORD_HASH`（TTY 下可交互隐藏输入） |
 | `npm run generate-secret` | 生成 `SESSION_SECRET` |
 
-测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 12、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 7 共 59 例，不访问网络。
+测试用 Node 原生 TypeScript 类型剥离 + `tests/register.mjs` 注册的 ESM resolve hook（`tests/ts-loader.mjs` 处理无扩展名导入），**无需 vitest / tsx**；需 Node ≥ 22.18（Node 24 验证通过），`engines: >=20.9` 只针对应用运行。覆盖 crypto 5、engines 9、env 7、keys 4、rank 6、session 6、rate-limit 3、cache 3、dsh 2、page-summary 4、aggregate 7 共 56 例，不访问网络。
 
 构建用 Next 16 默认 Turbopack；`next.config.ts` 配安全响应头与 `poweredByHeader`，`maxDuration = 60` 写在搜索/测试路由。
 

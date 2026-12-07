@@ -15,8 +15,6 @@ beforeEach(() => {
     "ENGINE_TIMEOUT_MS",
     "SEARCH_CACHE_TTL",
     "ADMIN_SESSION_HOURS",
-    "BRAVE_API_KEY",
-    "SEARXNG_URL",
     "SITE_NAME",
   ]) {
     delete process.env[key];
@@ -26,7 +24,7 @@ beforeEach(() => {
 
 test("默认值：引擎、语言、限流、缓存、会话", () => {
   const env = getEnv();
-  assert.deepEqual(env.defaultEngines, ["sogou", "so360", "baidu", "bing", "google", "yahoo", "startpage", "qwant", "ecosia", "yandex", "wikipedia", "stackexchange"]);
+  assert.deepEqual(env.defaultEngines, ["sogou", "so360", "baidu", "wikipedia", "stackexchange"]);
   assert.equal(env.defaultLanguage, "zh-CN");
   assert.equal(env.rateLimitPerMinute, 30);
   assert.equal(env.engineTimeoutMs, 6000);
@@ -85,14 +83,8 @@ test("管理员密码配置检测与会话密钥校验", () => {
   assert.equal(requireSessionSecret(), process.env.SESSION_SECRET);
 });
 
-test("SITE_NAME / 可选引擎变量", () => {
+test("SITE_NAME", () => {
   process.env.SITE_NAME = "My Search";
-  process.env.BRAVE_API_KEY = "brave-key";
-  process.env.SEARXNG_URL = "https://searx.example";
   resetEnvCache();
-
-  const env = getEnv();
-  assert.equal(env.siteName, "My Search");
-  assert.equal(env.braveApiKey, "brave-key");
-  assert.equal(env.searxngUrl, "https://searx.example");
+  assert.equal(getEnv().siteName, "My Search");
 });

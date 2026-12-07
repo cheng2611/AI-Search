@@ -105,13 +105,13 @@ print(data["results"][0]["title"])`;
       "title": "App Router | Next.js",
       "url": "https://nextjs.org/docs/app",
       "snippet": "The App Router uses React Server Components ...",
-      "engines": ["bing", "duckduckgo"],
+      "engines": ["sogou", "baidu"],
       "score": 0.0321
     }
   ],
   "engines": [
-    { "id": "bing", "name": "Bing", "status": "ok", "count": 10, "tookMs": 412 },
-    { "id": "mojeek", "name": "Mojeek", "status": "blocked", "count": 0, "tookMs": 180, "error": "HTTP 403" }
+    { "id": "sogou", "name": "搜狗", "status": "ok", "count": 10, "tookMs": 412 },
+    { "id": "wikipedia", "name": "Wikipedia", "status": "ok", "count": 3, "tookMs": 180 }
   ],
   "meta": {
     "requestId": "req_9f2c...",
@@ -246,7 +246,7 @@ print(data["results"][0]["title"])`;
           <pre className="code-block mt-2 text-[11px]">{`curl -s -X POST "${origin}/api/v1/search" \\
   -H "X-API-Key: sk_live_xxx" \\
   -H "Content-Type: application/json" \\
-  -d '{"q":"vector database","limit":5,"engines":["bing","wikipedia"]}'`}</pre>
+  -d '{"q":"vector database","limit":5,"engines":["baidu","wikipedia"]}'`}</pre>
         </section>
 
         <section className="card p-5">
@@ -345,9 +345,13 @@ print(data["results"][0]["title"])`;
           </div>
           <ul className="mt-3 space-y-2 text-[11px] leading-relaxed text-muted">
             <li>
-              <span className="text-ink">DuckDuckGo / Bing / Mojeek</span>：网页端点抓取，无需 Key；
-              在 Vercel / EdgeOne 等数据中心 IP 上可能被风控（403、超时或返回无关推荐），服务端会过滤/整批丢弃。
+              <span className="text-ink">搜狗 / 360 / 百度</span>：EdgeOne 实测可用的中文网页源；百度会把跳转链接还原为真实 URL。
             </li>
+            <li>
+              <span className="text-ink">Wikipedia / Stack Overflow</span>：官方 API，实体知识和技术问答稳定。
+            </li>
+            <li>
+              <span className="text-ink">已移除的直抓源</span>：Google、Yahoo、Startpage、Qwant、Ecosia、Yandex、Bing、DuckDuckGo、Mojeek 在 EdgeOne 出口均 blocked 或返回脏数据，已从代码中删除。</li>
             <li>
               <span className="text-ink">搜狗 / 360 搜索</span>：国内出口更可用的中文网页源，适合中文查询；
               英文技术查询仍建议保留 Stack Overflow / Wikipedia。
@@ -357,17 +361,6 @@ print(data["results"][0]["title"])`;
             </li>
             <li>
               <span className="text-ink">Google / Yahoo / Startpage / Qwant / Ecosia / Yandex</span>：按出口网络情况可能可用或 blocked；服务端会逐个标记状态。
-            </li>
-            <li>
-              <span className="text-ink">Brave</span>：配置 <code className="font-mono">BRAVE_API_KEY</code>{" "}
-              后走官方 API，稳定性最好；未配置时退化为网页抓取。
-            </li>
-            <li>
-              <span className="text-ink">Wikipedia / Stack Overflow</span>：官方 API，最稳定，适合知识型查询。
-            </li>
-            <li>
-              <span className="text-ink">SearXNG 上游</span>：配置 <code className="font-mono">SEARXNG_URL</code>{" "}
-              后可把请求转发到自建实例（需开启 json 输出），作为兜底。
             </li>
           </ul>
         </section>

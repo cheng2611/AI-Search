@@ -98,7 +98,7 @@ const commonParameters = [
     name: "engines",
     in: "query",
     description: "引擎列表，逗号分隔；all 表示全部可用引擎",
-    schema: { type: "string", example: "duckduckgo,bing,wikipedia" },
+    schema: { type: "string", example: "sogou,baidu,wikipedia" },
   },
   {
     name: "lang",

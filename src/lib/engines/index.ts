@@ -1,52 +1,28 @@
 import { getEnv } from "../env";
-import { duckduckgo } from "./duckduckgo";
-import { bing } from "./bing";
-import { mojeek } from "./mojeek";
 import { sogou } from "./sogou";
 import { so360 } from "./so360";
 import { baidu } from "./baidu";
-import { yandex } from "./yandex";
-import { google } from "./google";
-import { yahoo } from "./yahoo";
-import { startpage } from "./startpage";
-import { qwant } from "./qwant";
-import { ecosia } from "./ecosia";
-import { brave } from "./brave";
 import { wikipedia } from "./wikipedia";
 import { stackexchange } from "./stackexchange";
-import { searxng } from "./searxng";
 import type { Engine } from "./types";
 
 export const ENGINES: Engine[] = [
-  duckduckgo,
-  bing,
-  mojeek,
   sogou,
   so360,
   baidu,
-  yandex,
-  google,
-  yahoo,
-  startpage,
-  qwant,
-  ecosia,
-  brave,
   wikipedia,
   stackexchange,
-  searxng,
 ];
 
 export function getEngine(id: string): Engine | undefined {
   return ENGINES.find((engine) => engine.id === id);
 }
 
-export function isEngineAvailable(engine: Engine): boolean {
-  if (engine.id === "searxng") return Boolean(getEnv().searxngUrl);
+export function isEngineAvailable(_engine: Engine): boolean {
   return true;
 }
 
 export function engineMode(engine: Engine): "html" | "api" | "upstream" {
-  if (engine.id === "brave") return getEnv().braveApiKey ? "api" : "html";
   return engine.mode;
 }
 
@@ -63,13 +39,7 @@ export interface EngineMetaView {
 }
 
 export function defaultEngineIds(): string[] {
-  const env = getEnv();
-  return ENGINES.filter((engine) => {
-    if (!isEngineAvailable(engine)) return false;
-    if (engine.id === "brave") return Boolean(env.braveApiKey);
-    if (engine.id === "searxng") return Boolean(env.searxngUrl);
-    return engine.defaultEnabled;
-  }).map((engine) => engine.id);
+  return ENGINES.filter((engine) => engine.defaultEnabled).map((engine) => engine.id);
 }
 
 export function listEngineMeta(): EngineMetaView[] {
@@ -94,7 +64,7 @@ export function resolveEngines(ids: string[]): Engine[] {
     const normalized = id.trim().toLowerCase();
     if (!normalized || seen.has(normalized)) continue;
     const engine = getEngine(normalized);
-    if (!engine || !isEngineAvailable(engine)) continue;
+    if (!engine) continue;
     seen.add(normalized);
     engines.push(engine);
   }

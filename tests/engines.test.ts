@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseBingRss } from "../src/lib/engines/bing.ts";
 import { parseSogouHtml } from "../src/lib/engines/sogou.ts";
 import { parse360Html } from "../src/lib/engines/so360.ts";
 import { parseBaiduHtml } from "../src/lib/engines/baidu.ts";
-import { parseYandexHtml } from "../src/lib/engines/yandex.ts";
 import { parseHtmlResults } from "../src/lib/engines/parse.ts";
 import {
   cleanText,
@@ -13,49 +11,6 @@ import {
   toAbsoluteUrl,
   unwrapRedirect,
 } from "../src/lib/engines/parse.ts";
-
-const BING_RSS = `<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0">
-  <channel>
-    <title>Bing: next.js</title>
-    <item>
-      <title><![CDATA[Next.js App Router]]></title>
-      <link>https://nextjs.org/docs/app</link>
-      <description>&lt;p&gt;The App Router uses &lt;b&gt;React Server Components&lt;/b&gt; &amp; more.&lt;/p&gt;</description>
-      <pubDate>Mon, 01 Dec 2025 10:00:00 GMT</pubDate>
-    </item>
-    <item>
-      <title>Second &amp; Third</title>
-      <link>https://example.com/second</link>
-      <description>plain description</description>
-    </item>
-    <item>
-      <title>Duplicate</title>
-      <link>https://nextjs.org/docs/app</link>
-      <description>dup</description>
-    </item>
-  </channel>
-</rss>`;
-
-test("parseBingRss 解析标题/链接/摘要/时间并去重", () => {
-  const results = parseBingRss(BING_RSS, 10);
-
-  assert.equal(results.length, 2);
-  assert.equal(results[0].title, "Next.js App Router");
-  assert.equal(results[0].url, "https://nextjs.org/docs/app");
-  assert.equal(results[0].snippet, "The App Router uses React Server Components & more.");
-  assert.equal(results[0].publishedAt, "2025-12-01T10:00:00.000Z");
-
-  assert.equal(results[1].title, "Second & Third");
-  assert.equal(results[1].snippet, "plain description");
-  assert.equal(results[1].publishedAt, undefined);
-});
-
-test("parseBingRss 遵守 limit 且容忍空内容", () => {
-  assert.equal(parseBingRss(BING_RSS, 1).length, 1);
-  assert.deepEqual(parseBingRss("<rss></rss>", 10), []);
-  assert.deepEqual(parseBingRss("not xml", 10), []);
-});
 
 test("decodeEntities 支持命名与数字实体", () => {
   assert.equal(decodeEntities("a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39;"), `a & b <c> "d" 'e'`);
@@ -86,15 +41,9 @@ test("unwrapRedirect 解开 DuckDuckGo 跳转链接", () => {
     unwrapRedirect(wrapped, "https://duckduckgo.com", ["duckduckgo.com"]),
     "https://example.com/article?id=1",
   );
-
   assert.equal(
     unwrapRedirect("https://example.com/direct", "https://duckduckgo.com", ["duckduckgo.com"]),
     "https://example.com/direct",
-  );
-
-  assert.equal(
-    unwrapRedirect("//duckduckgo.com/l/?rut=abc", "https://duckduckgo.com", ["duckduckgo.com"]),
-    null,
   );
 });
 
@@ -153,7 +102,7 @@ test("parseBaiduHtml 优先使用 data-landurl", () => {
   assert.equal(results[0].snippet, "百度摘要");
 });
 
-test("parseHtmlResults 通用解析 Google 风格结构", () => {
+test("parseHtmlResults 通用解析", () => {
   const html = `
     <div class="g">
       <a href="https://example.com/google"><h3>Example Result</h3></a>
@@ -176,20 +125,4 @@ test("parseHtmlResults 通用解析 Google 风格结构", () => {
   assert.equal(results[0].title, "Example Result");
   assert.equal(results[0].url, "https://example.com/google");
   assert.equal(results[0].snippet, "Google style snippet");
-});
-
-test("parseYandexHtml 解析 Yandex 结果", () => {
-  const html = `
-    <li class="serp-item">
-      <a class="OrganicTitle-Link" href="https://example.com/yandex">Yandex result</a>
-      <div class="OrganicTextContentSpan">Yandex snippet</div>
-    </li>
-    <li class="serp-item">
-      <a class="OrganicTitle-Link" href="https://yandex.com/clck/jsredir?foo=bar">Yandex redirect</a>
-      <div class="OrganicTextContentSpan">Should be skipped</div>
-    </li>`;
-
-  const results = parseYandexHtml(html, 10);
-  assert.equal(results.length, 1);
-  assert.equal(results[0].url, "https://example.com/yandex");
 });

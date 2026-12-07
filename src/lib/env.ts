@@ -34,28 +34,12 @@ export interface AppEnv {
   summaryTopN: number;
   summaryMaxChars: number;
   summaryTimeoutMs: number;
-  braveApiKey: string | null;
-  searxngUrl: string | null;
-  searxngEngines: string[];
   engineRelevanceThreshold: number;
   siteName: string;
   isProd: boolean;
 }
 
-const DEFAULT_ENGINES = [
-  "sogou",
-  "so360",
-  "baidu",
-  "bing",
-  "google",
-  "yahoo",
-  "startpage",
-  "qwant",
-  "ecosia",
-  "yandex",
-  "wikipedia",
-  "stackexchange",
-];
+const DEFAULT_ENGINES = ["sogou", "so360", "baidu", "wikipedia", "stackexchange"];
 
 function str(name: string): string | null {
   const raw = process.env[name];
@@ -120,9 +104,6 @@ export function getEnv(): AppEnv {
     summaryTopN: int("SUMMARY_TOP_N", 5, 1, 10),
     summaryMaxChars: int("SUMMARY_MAX_CHARS", 600, 200, 1200),
     summaryTimeoutMs: int("SUMMARY_TIMEOUT_MS", 2500, 800, 6000),
-    braveApiKey: str("BRAVE_API_KEY"),
-    searxngUrl: str("SEARXNG_URL"),
-    searxngEngines: list("SEARXNG_ENGINES", []),
     engineRelevanceThreshold: float("ENGINE_RELEVANCE_THRESHOLD", 0.8, 0.5, 1),
     siteName: str("SITE_NAME") ?? "AI Search",
     isProd: process.env.NODE_ENV === "production",
